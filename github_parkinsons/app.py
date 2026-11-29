@@ -359,11 +359,12 @@ st.markdown(card_html, unsafe_allow_html=True)
 
 st.markdown("---")
 
-# Main Content Tabs (Patient-specific only)
-tab_ensemble, tab_questionnaire, tab_clinical = st.tabs([
+# Main Content Tabs
+tab_ensemble, tab_questionnaire, tab_clinical, tab_simulator = st.tabs([
     "📊 12-Model Ensemble Voting", 
     "📋 Non-Motor Symptoms (Questionnaire)", 
-    "👤 Patient Demographics"
+    "👤 Patient Demographics",
+    "🧪 Manual Diagnostic Simulator"
 ])
 
 with tab_ensemble:
@@ -479,6 +480,171 @@ with tab_clinical:
         st.json({k: v for k, v in meta.items() if k not in ["resource_type", "id", "study_id"]})
     else:
         st.info("Metadata file not found.")
+
+with tab_simulator:
+    st.subheader("🧪 Interactive Manual Patient Diagnostic Simulator")
+    st.caption("Select custom non-motor symptoms below to simulate a hypothetical patient and run real-time inference through the trained 3-Class Random Forest Questionnaire model.")
+
+    categories = {
+        "👃 Sensory & Taste/Smell": [
+            (1, "Loss or change in your ability to taste or smell (Hyposmia)", 7.4),
+            (9, "Unexplained pains (not due to arthritis)", 1.7),
+            (28, "Double vision", 1.7)
+        ],
+        "😴 Sleep & Nocturnal Symptoms": [
+            (24, "Talking or moving about in your sleep as if acting out a dream (RBD)", 6.8),
+            (22, "Difficulty getting to sleep or staying asleep (Insomnia)", 3.6),
+            (25, "Unpleasant sensations in legs at night / Restless legs", 2.9),
+            (23, "Intense, vivid dreams or frightening dreams", 2.4),
+            (21, "Difficulty staying awake during daytime activities (Daytime sleepiness)", 2.3)
+        ],
+        "💧 Autonomic, Gastrointestinal & Urinary": [
+            (7, "A sense of urgency to pass urine makes you rush to the toilet", 5.6),
+            (8, "Getting up regularly at night to pass urine (Nocturia)", 5.5),
+            (2, "Difficulty swallowing food/drink or problems with choking (Dysphagia)", 4.8),
+            (19, "Feeling lightheaded, dizzy, or weak when standing", 4.7),
+            (0, "Dribbling of saliva during the daytime (Sialorrhea)", 4.6),
+            (4, "Constipation (less than 3 bowel movements/week or straining)", 4.1),
+            (26, "Swelling of your legs", 3.6),
+            (27, "Excessive sweating", 3.4),
+            (6, "Feeling that bowel emptying is incomplete", 3.2),
+            (18, "Finding it difficult to have sex when you try", 2.7),
+            (17, "Feeling less or more interested in sex", 2.6),
+            (3, "Vomiting or feelings of sickness (nausea)", 2.0),
+            (10, "Unexplained change in weight (not due to diet)", 1.6),
+            (5, "Bowel (fecal) incontinence", 1.1)
+        ],
+        "🧠 Cognitive, Mood & Perception": [
+            (12, "Loss of interest in what is happening around you (Apathy)", 4.0),
+            (11, "Problems remembering recent events or forgetting tasks", 3.8),
+            (14, "Difficulty concentrating or staying focussed", 3.4),
+            (15, "Feeling sad, low, or blue (Depression)", 3.3),
+            (16, "Feeling anxious, frightened, or panicky (Anxiety)", 2.3),
+            (13, "Seeing or hearing things that are not there (Hallucinations)", 0.9),
+            (29, "Believing things are happening that others say are not true (Delusions)", 0.7)
+        ],
+        "🚶 Motor Complications": [
+            (20, "Falling", 3.7)
+        ]
+    }
+
+    # Presets row
+    st.markdown("##### ⚡ Quick Clinical Presets")
+    col_pre1, col_pre2, col_pre3, col_pre4 = st.columns(4)
+    with col_pre1:
+        if st.button("🧹 Clear All (Healthy)", use_container_width=True):
+            for qi in range(30):
+                st.session_state[f"sim_q_{qi}"] = False
+            st.rerun()
+    with col_pre2:
+        if st.button("🔴 Classic Early Parkinson's", use_container_width=True):
+            target_pd = {1, 24, 0, 7, 4}
+            for qi in range(30):
+                st.session_state[f"sim_q_{qi}"] = (qi in target_pd)
+            st.rerun()
+    with col_pre3:
+        if st.button("🟡 Isolated Tremor / Essential Tremor", use_container_width=True):
+            target_et = {22, 16}
+            for qi in range(30):
+                st.session_state[f"sim_q_{qi}"] = (qi in target_et)
+            st.rerun()
+    with col_pre4:
+        if st.button("⚠️ Multi-System Parkinson's", use_container_width=True):
+            target_adv = {0, 1, 2, 4, 7, 8, 11, 12, 19, 20, 24}
+            for qi in range(30):
+                st.session_state[f"sim_q_{qi}"] = (qi in target_adv)
+            st.rerun()
+
+    st.markdown("---")
+    st.markdown("##### 📋 30-Item Non-Motor Clinical Questionnaire")
+    st.caption("Check the symptoms observed in the simulated patient:")
+
+    current_checked = []
+    for cat_name, cat_questions in categories.items():
+        with st.expander(cat_name, expanded=True):
+            col_c1, col_c2 = st.columns(2)
+            half = (len(cat_questions) + 1) // 2
+
+            for i, (q_idx, q_txt, _q_wt) in enumerate(cat_questions):
+                target_col = col_c1 if i < half else col_c2
+
+                with target_col:
+                    checked = st.checkbox(
+                        q_txt,
+                        key=f"sim_q_{q_idx}"
+                    )
+                    if checked:
+                        current_checked.append(q_idx)
+
+    # Run Simulation Inference
+    sim_res = engine.predict_manual_questionnaire(current_checked)
+
+    st.markdown("<br>", unsafe_allow_html=True)
+    st.markdown("---")
+    st.subheader("🔬 Simulation Results & AI Prediction")
+
+    scol_pred, scol_conf, scol_symptoms = st.columns([1.5, 1, 1.2])
+    with scol_pred:
+        st.markdown("##### Simulated AI Prediction")
+        s_pred = sim_res["prediction"]
+        if s_pred == "Parkinson's":
+            st.markdown(f'<div class="badge-pd">🔴 {s_pred}</div>', unsafe_allow_html=True)
+        elif s_pred == "Healthy":
+            st.markdown(f'<div class="badge-healthy">🟢 {s_pred}</div>', unsafe_allow_html=True)
+        else:
+            st.markdown(f'<div class="badge-other">🟡 {s_pred}</div>', unsafe_allow_html=True)
+
+    with scol_conf:
+        st.markdown("##### Model Confidence")
+        st.metric(label="", value=f"{sim_res['confidence']*100:.1f}%", delta="Winning Vote")
+
+    with scol_symptoms:
+        st.markdown("##### Symptoms Selected")
+        st.metric(label="", value=f"{sim_res['total_checked']} / 30 Positive")
+
+    st.markdown("<br>", unsafe_allow_html=True)
+
+    # 3-Way Probability Bar
+    s_probs = sim_res["probabilities"]
+    sp_healthy = s_probs.get("Healthy", 0.0)
+    sp_pd = s_probs.get("Parkinson's", 0.0)
+    sp_other = s_probs.get("Other Movement Disorders", 0.0)
+
+    sp_col1, sp_col2, sp_col3 = st.columns(3)
+    with sp_col1:
+        st.markdown(f"**🟢 Healthy:** {sp_healthy*100:.1f}%")
+        st.progress(min(max(sp_healthy, 0.0), 1.0))
+    with sp_col2:
+        st.markdown(f"**🔴 Parkinson's:** {sp_pd*100:.1f}%")
+        st.progress(min(max(sp_pd, 0.0), 1.0))
+    with sp_col3:
+        st.markdown(f"**🟡 Other Movement Disorders:** {sp_other*100:.1f}%")
+        st.progress(min(max(sp_other, 0.0), 1.0))
+
+    # Explanation Card in our sleek grey box with white font
+    sim_items = []
+    if s_pred == "Parkinson's":
+        sim_items.append(f"<b>Primary Clinical Decision:</b> The questionnaire model predicted <b>Parkinson's ({sp_pd*100:.1f}%)</b> based on positive responses to key non-motor indicators.")
+    elif s_pred == "Other Movement Disorders":
+        sim_items.append(f"<b>Primary Clinical Decision:</b> The questionnaire model leaned toward <b>Other Movement Disorders ({sp_other*100:.1f}%)</b>. The selected symptoms lacked classic Parkinsonian prodromal signs.")
+    else:
+        sim_items.append(f"<b>Primary Clinical Decision:</b> The questionnaire model predicted <b>Healthy Control ({sp_healthy*100:.1f}%)</b>. The low symptom count indicates absence of Parkinsonian non-motor pathology.")
+
+    if sim_res["checked_symptoms"]:
+        top_symps = sim_res["checked_symptoms"][:4]
+        symp_strs = [f"<i>{s['text']}</i>" for s in top_symps]
+        sim_items.append(f"<b>Key Clinical Indicators:</b> Among the selected symptoms, the primary clinical drivers pointing to this diagnosis were: {'; '.join(symp_strs)}.")
+    else:
+        sim_items.append("<b>Zero Symptoms Reported:</b> In the complete absence of non-motor symptoms, the model places maximum probability on Healthy Baseline.")
+
+    sim_html = "".join([f'<div class="explanation-item">• {it}</div>' for it in sim_items])
+    sim_card = f"""
+    <div class="explanation-card">
+        <div class="explanation-title">💡 Simulation Diagnostic Rationale</div>
+        {sim_html}
+    </div>
+    """
+    st.markdown(sim_card, unsafe_allow_html=True)
 
 # Standalone Global Section at the Bottom
 st.markdown("<br><hr>", unsafe_allow_html=True)

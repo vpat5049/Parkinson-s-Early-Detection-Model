@@ -232,3 +232,75 @@ def run_master_diagnosis(pid):
         "metadata": meta,
         "questionnaire": get_patient_questionnaire(pid)
     }
+
+
+def get_questionnaire_info():
+    """
+    Returns list of dicts with question index (0-based), text, and feature importance percentage.
+    """
+    modules = load_ensemble_models()
+    m_quest = modules["Questionnaire"]
+    q_texts = m_quest.question_texts
+    importances = m_quest.clf.feature_importances_
+
+    info = []
+    for i, text in enumerate(q_texts):
+        info.append({
+            "index": i,
+            "text": text,
+            "weight_pct": float(importances[i] * 100.0)
+        })
+    return info
+
+
+def predict_manual_questionnaire(checked_indices):
+    """
+    Runs inference on a user-defined set of positive question indices (0-29).
+    Returns prediction, confidence, probability distribution, and top driving symptoms.
+    """
+    modules = load_ensemble_models()
+    m_quest = modules["Questionnaire"]
+
+    # Build 30-element binary feature vector
+    feat_vector = [0] * 30
+    for idx in checked_indices:
+        if 0 <= idx < 30:
+            feat_vector[idx] = 1
+
+    prob_arr = m_quest.clf.predict_proba([feat_vector])[0]
+
+    if len(prob_arr) < 3:
+        full_probs = [0.0, 0.0, 0.0]
+        for i, c in enumerate(m_quest.clf.classes_):
+            full_probs[c] = prob_arr[i]
+        prob_arr = np.array(full_probs)
+
+    winning_idx = int(np.argmax(prob_arr))
+    prediction = CLASS_NAMES[winning_idx]
+    confidence = float(prob_arr[winning_idx])
+
+    importances = m_quest.clf.feature_importances_
+    q_texts = m_quest.question_texts
+
+    checked_symptoms = []
+    for idx in checked_indices:
+        if 0 <= idx < 30:
+            checked_symptoms.append({
+                "index": idx,
+                "text": q_texts[idx],
+                "weight_pct": float(importances[idx] * 100.0)
+            })
+    checked_symptoms.sort(key=lambda s: s["weight_pct"], reverse=True)
+
+    return {
+        "prediction": prediction,
+        "confidence": confidence,
+        "probabilities": {
+            "Healthy": float(prob_arr[0]),
+            "Parkinson's": float(prob_arr[1]),
+            "Other Movement Disorders": float(prob_arr[2])
+        },
+        "checked_symptoms": checked_symptoms,
+        "total_checked": len(checked_indices)
+    }
+
