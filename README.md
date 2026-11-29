@@ -12,21 +12,22 @@ This system specifically addresses and resolves the clinical **"Essential Tremor
 ## Key Features
 
 - **Interactive Streamlit Web Dashboard (`app.py`):**
-  - Modern clinical UI with white-on-dark contrast header banner and sleek styling.
-  - Sidebar patient navigator across 470 clinical study subjects with ground-truth filtering and a full-width **🎲 Pick Random Patient** button.
-  - Color-coded diagnostic prediction cards with confidence scores and verification match indicators.
-  - **3-Way Probability Meter:** Real-time distribution across Healthy %, Parkinson's %, and Other Movement Disorders %.
-  - **💡 Diagnostic Reasoning & Probability Explanation:** An automated, natural-language clinical rationale explaining *why* the AI assigned each probability percentage based on voting consensus, non-motor markers (smell loss, REM sleep dream enactment), and sensor kinematics.
+  - **White-on-Dark Contrast Header:** Modern clinical UI with a high-contrast dark navy gradient banner and crisp white typography.
+  - **Patient Navigator:** Sidebar selector across 470 clinical study subjects with diagnosis-based filtering and a wide **🎲 Pick Random Patient** button.
+  - **Color-Coded Prediction Card:** Displays winning diagnosis (*Healthy*, *Parkinson's*, *Other Movement Disorders*) with confidence metrics and ground-truth verification tags (`✅ MATCH (Correct)` / `⚠️ MISMATCH`).
+  - **3-Way Probability Distribution:** Live interactive progress meters showing exact percentage splits across all three conditions.
+  - **💡 Diagnostic Reasoning & Probability Explanation:** An automated, natural-language clinical rationale card (in sleek grey with white font) detailing *why* the AI assigned each probability percentage based on voting consensus, non-motor markers (smell loss, REM sleep dream enactment), and sensor kinematics.
   - **📊 12-Model Ensemble Voting Tab:** Interactive Plotly horizontal bar chart displaying individual model confidences and effective ensemble voting weights.
-  - **📋 Non-Motor Symptoms Tab:** Full 30-item questionnaire response inspector with highlighted early prodromal markers.
-  - **👤 Patient Demographics Tab:** Detailed clinical profile, age, gender, handedness, and neurologist notes.
-  - **⚙️ Global Model Architecture & Ensemble Weights:** Complete reference table at the bottom of the page detailing each task's domain, base accuracy, and ensemble voting weight.
+  - **📋 Non-Motor Symptoms Tab:** Full 30-item questionnaire response inspector with highlighted early prodromal markers for existing patients.
+  - **👤 Patient Demographics Tab:** Detailed clinical profile, age, gender, handedness, age at diagnosis, and neurologist notes.
+  - **🧪 Manual Diagnostic Simulator Tab:** An interactive clinical sandbox allowing clinicians and users to simulate hypothetical new patients by selecting from 30 non-motor symptoms grouped into 5 clinical categories (*Sensory*, *Sleep*, *Autonomic/GI*, *Cognitive/Mood*, *Motor*). Includes one-click presets (*Classic Early Parkinson's*, *Isolated Essential Tremor*, *Healthy Baseline*) and outputs real-time 3-class probabilities and primary clinical drivers.
+  - **⚙️ Global Model Architecture & Ensemble Weights:** Clean reference table decoupled at the bottom of the page detailing each task's domain, base accuracy, and ensemble voting weight.
 
 - **Command-Line Interface (`master_diagnosis.py`):**
   - Lightweight, headless terminal mode for running batch diagnostics and testing without a browser.
 
 - **Intelligent Engine Caching (`diagnostic_engine.py`):**
-  - Caches the 12 background Random Forest models in memory so switching between patients is instantaneous with zero reload lag.
+  - Caches the 12 background Random Forest models in memory so switching between patients or running simulations is instantaneous with zero reload lag.
 
 ---
 
@@ -51,10 +52,35 @@ The system consists of **12 specialized machine learning modules** operating und
 
 ---
 
+## Repository Structure
+
+```text
+ParkinsonsAIProjectWithUI/
+├── app.py                     # Streamlit interactive web application
+├── diagnostic_engine.py       # Multi-model inference, caching & simulation engine
+├── requirements.txt           # Python dependencies (Streamlit, Plotly, Scikit-learn, etc.)
+├── README.md                  # Project documentation and guide
+├── model_weights.txt          # Detailed feature weights & voting weight breakdown
+├── .gitignore                 # Ignores large raw datasets, caches, and system files
+├── Algorithms/
+│   └── Main Algorithms/
+│       ├── master_diagnosis.py         # 3-Class Weighted Ensemble CLI brain
+│       ├── questionnaire_weightage.py  # 30-item clinical questionnaire Random Forest
+│       ├── resting_wrist_weightage.py  # Resting wrist rest-tremor classifier
+│       ├── drinkglas_weightage.py      # Drinking glass kinetic action classifier
+│       └── ... (remaining task scripts)
+└── pads-parkinsons-disease-smartwatch-dataset-1.0.0/ (External Dataset)
+    ├── movement/
+    ├── patients/
+    └── questionnaire/
+```
+
+---
+
 ## Setup & Installation
 
 ### 1. Requirements
-Ensure you have Python 3.9+ installed. Install the necessary dependencies:
+Ensure you have Python 3.9+ installed. Install dependencies:
 ```bash
 pip install -r requirements.txt
 ```
@@ -63,32 +89,15 @@ pip install -r requirements.txt
 
 ### 2. Dataset Setup
 This project processes the **PADS (Parkinson's Disease Smartwatch Dataset)**:
-1. Extract the dataset into the project root directory.
-2. Confirm the directory structure matches:
-```text
-ParkinsonsAIProjectWithUI/
-├── app.py
-├── diagnostic_engine.py
-├── requirements.txt
-├── README.md
-├── Algorithms/
-│   └── Main Algorithms/
-│       ├── master_diagnosis.py
-│       ├── questionnaire_weightage.py
-│       ├── resting_wrist_weightage.py
-│       └── ... (remaining task algorithms)
-└── pads-parkinsons-disease-smartwatch-dataset-1.0.0/
-    ├── movement/
-    ├── patients/
-    └── questionnaire/
-```
+1. Download the dataset (e.g., from PhysioNet).
+2. Extract it into the project root directory and ensure the folder is named `pads-parkinsons-disease-smartwatch-dataset-1.0.0`.
 
 ---
 
 ## How to Run
 
 ### Method 1: Interactive Web Dashboard (Recommended)
-Open your terminal and run:
+Open your terminal and execute:
 ```bash
 cd ~/Desktop/ParkinsonsAIProjectWithUI
 python3 -m streamlit run app.py
@@ -96,9 +105,9 @@ python3 -m streamlit run app.py
 *Your browser will automatically open to `http://localhost:8501`.*
 
 ### Method 2: Command-Line Terminal Interface
-If you want to run a quick test from the command line:
+To run a headless diagnostic check from the terminal:
 ```bash
 cd ~/Desktop/ParkinsonsAIProjectWithUI
 python3 "Algorithms/Main Algorithms/master_diagnosis.py" --id 28
 ```
-*(Or omit `--id` for an interactive terminal prompt)*
+*(Or run without `--id` for an interactive terminal prompt)*
